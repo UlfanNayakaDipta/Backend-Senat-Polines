@@ -72,6 +72,14 @@ class PeraturanSeeder extends Seeder
                 'file_dokumen' => 'peraturan/sop-sa-03-polines-2026-pedoman-tugas-akhir.pdf',
                 'tanggal_terbit' => '2026-11-05',
             ],
+            [
+                'nomor_sk' => 'RPER-SA/05/POLINES/2026',
+                'judul' => 'Rancangan Peraturan Senat tentang Kebijakan Pembelajaran Hibrida Polines',
+                'kategori' => 'Peraturan Senat',
+                'tahap_pembentukan' => 'Draft',
+                'file_dokumen' => 'peraturan/rper-sa-05-polines-2026-pembelajaran-hibrida.pdf',
+                'tanggal_terbit' => '2026-11-28',
+            ],
         ];
 
         foreach ($items as $item) {
