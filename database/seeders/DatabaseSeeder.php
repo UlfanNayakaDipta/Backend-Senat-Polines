@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             RapatSeeder::class,
             VotingSeeder::class,
             RapatNotulensiSeeder::class,
+            PeraturanSeeder::class,
         ]);
     }
 }
