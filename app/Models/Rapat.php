@@ -30,14 +30,19 @@ class Rapat extends Model
     }
 
     /**
-     * Generate a unique, high-entropy session code (format: PLN-XXXXXX).
-     * The code is printed/shown next to the QR, so it must not be guessable.
+     * Generate a session code (format: PLN-XXX, 3 numeric digits),
+     * unique among currently open attendance sessions.
      */
     public static function generateKodeSesi(): string
     {
+        $attempts = 0;
         do {
-            $code = 'PLN-' . strtoupper(Str::random(6));
-        } while (static::where('kode_sesi', $code)->exists());
+            $code = 'PLN-' . str_pad((string) random_int(0, 999), 3, '0', STR_PAD_LEFT);
+            $attempts++;
+        } while (
+            $attempts < 50
+            && static::where('is_presensi_open', true)->where('kode_sesi', $code)->exists()
+        );
 
         return $code;
     }
