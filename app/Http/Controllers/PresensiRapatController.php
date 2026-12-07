@@ -247,7 +247,10 @@ class PresensiRapatController extends Controller
             $rapat = Rapat::where('token_qr', trim($validated['token_qr']))->first();
         }
         if (!$rapat && !empty($validated['kode_sesi'])) {
-            $rapat = Rapat::where('kode_sesi', strtoupper(trim($validated['kode_sesi'])))->first();
+            $rapat = Rapat::where('kode_sesi', strtoupper(trim($validated['kode_sesi'])))
+                ->orderByDesc('is_presensi_open')
+                ->latest('id_rapat')
+                ->first();
         }
         if (!$rapat && !empty($validated['id_rapat'])) {
             $rapat = Rapat::find($validated['id_rapat']);
@@ -319,7 +322,7 @@ class PresensiRapatController extends Controller
                 'user_nama' => $user->nama,
                 'status_kehadiran' => 'hadir',
                 'metode_presensi' => $metode,
-                'waktu_presensi' => $undangan->waktu_presensi->format('H:i:s d/m/Y'),
+                'waktu_presensi' => $undangan->waktu_presensi->timezone('Asia/Jakarta')->format('H:i:s d/m/Y'),
                 'kuorum' => $rapat->hitungKuorum(),
             ],
         ]);
@@ -362,7 +365,8 @@ class PresensiRapatController extends Controller
                 'nim_nip' => $a->user?->nim_nip ?? '-',
                 'role' => $a->user?->role ?? 'anggota',
                 'status_kehadiran' => $a->status_kehadiran ?: 'menunggu',
-                'waktu_presensi' => $a->waktu_presensi ? $a->waktu_presensi->format('H:i:s') : null,
+                'waktu_presensi' => $a->waktu_presensi ? $a->waktu_presensi->timezone('Asia/Jakarta')->format('H:i:s') : null,
+                'waktu_update' => $a->updated_at ? $a->updated_at->timezone('Asia/Jakarta')->format('H:i:s') : null,
                 'metode_presensi' => $a->metode_presensi,
                 'is_edited_by_admin' => (bool) $a->is_edited_by_admin,
                 'catatan_admin' => $a->catatan_admin,
@@ -481,9 +485,80 @@ class PresensiRapatController extends Controller
                     'status_kehadiran' => $undangan->status_kehadiran,
                     'is_edited_by_admin' => (bool) $undangan->is_edited_by_admin,
                     'catatan_admin' => $undangan->catatan_admin,
-                    'waktu_presensi' => $undangan->waktu_presensi?->format('H:i:s'),
+                    'waktu_presensi' => $undangan->waktu_presensi?->timezone('Asia/Jakarta')->format('H:i:s'),
+                    'waktu_update' => $undangan->updated_at?->timezone('Asia/Jakarta')->format('H:i:s'),
+                    'metode_presensi' => $undangan->metode_presensi,
                 ],
                 'kuorum' => $rapat->hitungKuorum(),
+            ],
+        ]);
+    }
+
+    /**
+     * Pengajuan izin kehadiran mandiri oleh anggota rapat yang diundang.
+     */
+    public function submitIzin(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'id_user' => 'nullable|exists:users,id_user',
+            'alasan' => 'required|string|max:255',
+        ]);
+
+        $actor = $request->user();
+        $privileged = in_array((string) $actor->role, ['admin', 'ketua_senat', 'sekretaris'], true);
+        $targetUserId = ($privileged && !empty($validated['id_user']))
+            ? (int) $validated['id_user']
+            : (int) $actor->id_user;
+
+        $rapat = Rapat::findOrFail($id);
+
+        if ($rapat->is_kuorum_locked || in_array(strtolower((string) $rapat->status), ['selesai', 'ditutup', 'closed'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sesi presensi rapat telah ditutup atau dikunci oleh Sekretariat.',
+            ], 422);
+        }
+
+        $tanggalStr = $rapat->tanggal instanceof \Carbon\CarbonInterface
+            ? $rapat->tanggal->format('Y-m-d')
+            : substr((string) $rapat->tanggal, 0, 10);
+        $jamMulai = substr((string) ($rapat->waktu ?: '00:00'), 0, 5);
+        $jadwalMulai = \Illuminate\Support\Carbon::parse("{$tanggalStr} {$jamMulai}", 'Asia/Jakarta');
+
+        if (now('Asia/Jakarta')->lt($jadwalMulai)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Izin hanya dapat diisi ketika jadwal rapat sudah dimulai (' . $jadwalMulai->format('d/m/Y H:i') . ' WIB).',
+            ], 422);
+        }
+
+        $undangan = AnggotaRapat::where('id_rapat', $rapat->id_rapat)
+            ->where('id_user', $targetUserId)
+            ->first();
+
+        if (!$undangan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak terdaftar sebagai peserta undangan pada rapat ini.',
+            ], 403);
+        }
+
+        $undangan->update([
+            'status_kehadiran' => 'izin',
+            'waktu_presensi' => null,
+            'metode_presensi' => 'izin_mandiri',
+            'is_edited_by_admin' => false,
+            'catatan_admin' => 'Izin: ' . trim($validated['alasan']),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pengajuan izin berhasil dicatat untuk agenda ini.',
+            'data' => [
+                'id_rapat' => $rapat->id_rapat,
+                'id_user' => $targetUserId,
+                'status_kehadiran' => 'izin',
+                'catatan_admin' => $undangan->catatan_admin,
             ],
         ]);
     }

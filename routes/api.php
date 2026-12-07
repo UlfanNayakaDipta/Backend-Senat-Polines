@@ -113,6 +113,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Presensi kehadiran rapat
     Route::post('rapat/presensi', [PresensiRapatController::class, 'submitPresensi']);
+    Route::post('rapat/{id}/izin', [PresensiRapatController::class, 'submitIzin']);
     Route::post('rapat/{id}/generate-qr', [PresensiRapatController::class, 'generateQr']);
     Route::post('rapat/{id}/freeze-presensi', [PresensiRapatController::class, 'freezePresensi']);
     Route::put('rapat/{id}/anggota/{id_user}/validasi', [PresensiRapatController::class, 'validasiManual']);
