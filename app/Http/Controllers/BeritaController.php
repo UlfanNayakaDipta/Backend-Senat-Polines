@@ -16,6 +16,8 @@ class BeritaController extends CrudController
         return [
             'id_user' => ['required','exists:users,id_user'],
             'judul' => ['required','string','max:255'],
+            'kategori' => ['nullable','string','max:100'],
+            'ringkasan' => ['nullable','string','max:1000'],
             'isi' => ['required','string'],
             'gambar' => ['nullable','string','max:2048'],
             'galeri' => ['nullable','array','max:12'],

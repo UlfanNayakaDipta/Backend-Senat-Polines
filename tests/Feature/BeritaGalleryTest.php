@@ -28,6 +28,8 @@ class BeritaGalleryTest extends TestCase
         $response = $this->postJson('/api/berita', [
             'id_user' => $user->id_user,
             'judul' => 'Dokumentasi Sidang Pleno',
+            'kategori' => 'Sidang Pleno',
+            'ringkasan' => 'Ringkasan dokumentasi sidang.',
             'isi' => 'Isi berita untuk pengujian.',
             'gambar' => $gallery[0],
             'galeri' => $gallery,
@@ -37,6 +39,8 @@ class BeritaGalleryTest extends TestCase
 
         $response
             ->assertCreated()
+            ->assertJsonPath('kategori', 'Sidang Pleno')
+            ->assertJsonPath('ringkasan', 'Ringkasan dokumentasi sidang.')
             ->assertJsonPath('galeri', $gallery)
             ->assertJsonPath('lampiran', $attachments);
 
